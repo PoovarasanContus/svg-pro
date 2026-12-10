@@ -24,7 +24,8 @@ interface FloorCanvasProps {
   elements: FloorElement[];
   selectedIds: string[];
   activeTool: ToolType;
-  backgroundSvgUrl?: string | null;
+  backgroundImageUrl?: string | null;
+  bgOpacity?: number;
   zoom: number;
   pan: Point;
   onZoomChange: (nextZoom: number) => void;
@@ -47,7 +48,8 @@ export function FloorCanvas({
   elements,
   selectedIds,
   activeTool,
-  backgroundSvgUrl,
+  backgroundImageUrl,
+  bgOpacity = 0.75,
   zoom,
   pan,
   onZoomChange,
@@ -600,15 +602,15 @@ export function FloorCanvas({
               />
             )}
 
-            {backgroundSvgUrl && (
+            {backgroundImageUrl && (
               <image
-                href={backgroundSvgUrl}
+                href={backgroundImageUrl}
                 x={0}
                 y={0}
                 width={widthPx}
                 height={heightPx}
                 preserveAspectRatio="xMidYMid meet"
-                opacity={0.85}
+                opacity={bgOpacity}
                 pointerEvents="none"
               />
             )}

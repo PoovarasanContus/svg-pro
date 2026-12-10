@@ -1,9 +1,10 @@
 import { useRef, type ChangeEvent } from 'react';
 import {
   Download,
-  FileImage,
+  FileCode2,
   FolderOpen,
   Grid3X3,
+  ImagePlus,
   LayoutTemplate,
   Magnet,
   Maximize2,
@@ -21,7 +22,7 @@ interface TopToolbarProps {
   zoom: number;
   canUndo: boolean;
   canRedo: boolean;
-  hasBackgroundSvg: boolean;
+  hasBackgroundImage: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onToggleGrid: () => void;
@@ -32,8 +33,9 @@ interface TopToolbarProps {
   onLoadSample: () => void;
   onSaveJson: () => void;
   onLoadJson: (file: File) => void;
-  onImportBgSvg: (file: File) => void;
-  onClearBgSvg: () => void;
+  onImportEditableSvg: (file: File) => void;
+  onUploadBgImage: (file: File) => void;
+  onClearBgImage: () => void;
   onDownloadSvg: () => void;
 }
 
@@ -42,7 +44,7 @@ export function TopToolbar({
   zoom,
   canUndo,
   canRedo,
-  hasBackgroundSvg,
+  hasBackgroundImage,
   onUndo,
   onRedo,
   onToggleGrid,
@@ -53,12 +55,14 @@ export function TopToolbar({
   onLoadSample,
   onSaveJson,
   onLoadJson,
-  onImportBgSvg,
-  onClearBgSvg,
+  onImportEditableSvg,
+  onUploadBgImage,
+  onClearBgImage,
   onDownloadSvg,
 }: TopToolbarProps) {
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const svgInputRef = useRef<HTMLInputElement>(null);
+  const imgInputRef = useRef<HTMLInputElement>(null);
 
   const handleJsonChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -68,13 +72,19 @@ export function TopToolbar({
 
   const handleSvgChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) onImportBgSvg(file);
+    if (file) onImportEditableSvg(file);
+    e.target.value = '';
+  };
+
+  const handleImgChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) onUploadBgImage(file);
     e.target.value = '';
   };
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-600 text-xs font-bold text-white shadow-xs">
             S
@@ -131,21 +141,38 @@ export function TopToolbar({
           onChange={handleSvgChange}
           className="hidden"
         />
+        <button
+          type="button"
+          onClick={() => svgInputRef.current?.click()}
+          title="Import .svg file as editable shapes, lines & text"
+          className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
+          Import SVG
+        </button>
+
+        <input
+          ref={imgInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          onChange={handleImgChange}
+          className="hidden"
+        />
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => svgInputRef.current?.click()}
-            title="Import an existing .svg file as background"
+            onClick={() => imgInputRef.current?.click()}
+            title="Upload PNG/JPG floor plan image to trace or annotate"
             className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <FileImage className="h-3.5 w-3.5 text-slate-500" />
-            Import SVG
+            <ImagePlus className="h-3.5 w-3.5 text-slate-500" />
+            Upload Image
           </button>
-          {hasBackgroundSvg && (
+          {hasBackgroundImage && (
             <button
               type="button"
-              onClick={onClearBgSvg}
-              title="Remove background SVG"
+              onClick={onClearBgImage}
+              title="Remove background image"
               className="rounded-md border border-slate-200 p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"
             >
               <X className="h-3.5 w-3.5" />

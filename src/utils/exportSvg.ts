@@ -1,5 +1,5 @@
 import type { CanvasConfig, FloorElement, LayerConfig } from '../types/editor';
-import { getElementCenter, getHexagonPoints } from './elements';
+import { getElementCenter, getHexagonPoints, sanitizeSvgId } from './elements';
 
 function escapeXml(str: string): string {
   return str
@@ -10,7 +10,23 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function elementToSvgMarkup(el: FloorElement, ppm: number): string {
+function claimUniqueId(rawId: string, usedIds: Set<string>): string {
+  const base = sanitizeSvgId(rawId);
+  let candidate = base;
+  let counter = 2;
+  while (usedIds.has(candidate)) {
+    candidate = `${base}-${counter++}`;
+  }
+  usedIds.add(candidate);
+  return candidate;
+}
+
+function elementToSvgMarkup(
+  el: FloorElement,
+  ppm: number,
+  usedIds: Set<string>,
+): string {
+  const id = claimUniqueId(el.id, usedIds);
   const center = getElementCenter(el);
   const cxPx = +(center.x * ppm).toFixed(2);
   const cyPx = +(center.y * ppm).toFixed(2);
@@ -33,9 +49,9 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
       const w = +(el.width * ppm).toFixed(2);
       const h = +(el.height * ppm).toFixed(2);
       const labelMarkup = el.label
-        ? `\n    <text x="${+(x + w / 2).toFixed(2)}" y="${+(y + h / 2).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#1e293b'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
+        ? `\n    <text id="${id}-label" x="${+(x + w / 2).toFixed(2)}" y="${+(y + h / 2).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#1e293b'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
         : '';
-      return `  <g${transformAttr}>\n    <rect x="${x}" y="${y}" width="${w}" height="${h}" ${strokeAttrs} />${labelMarkup}\n  </g>`;
+      return `  <g id="${id}" data-type="rect-room"${transformAttr}>\n    <rect id="${id}-shape" x="${x}" y="${y}" width="${w}" height="${h}" ${strokeAttrs} />${labelMarkup}\n  </g>`;
     }
 
     case 'hex-room': {
@@ -45,9 +61,9 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
         )
         .join(' ');
       const labelMarkup = el.label
-        ? `\n    <text x="${+(el.x * ppm).toFixed(2)}" y="${+(el.y * ppm).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#1e293b'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
+        ? `\n    <text id="${id}-label" x="${+(el.x * ppm).toFixed(2)}" y="${+(el.y * ppm).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#1e293b'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
         : '';
-      return `  <g${transformAttr}>\n    <polygon points="${pts}" ${strokeAttrs} />${labelMarkup}\n  </g>`;
+      return `  <g id="${id}" data-type="hex-room"${transformAttr}>\n    <polygon id="${id}-shape" points="${pts}" ${strokeAttrs} />${labelMarkup}\n  </g>`;
     }
 
     case 'custom-shape':
@@ -59,9 +75,9 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
         )
         .join(' ');
       const labelMarkup = el.label
-        ? `\n    <text x="${cxPx}" y="${cyPx}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#0f172a'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
+        ? `\n    <text id="${id}-label" x="${cxPx}" y="${cyPx}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#0f172a'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
         : '';
-      return `  <g${transformAttr}>\n    <polygon points="${pts}" stroke-linejoin="round" ${strokeAttrs} />${labelMarkup}\n  </g>`;
+      return `  <g id="${id}" data-type="${el.type}"${transformAttr}>\n    <polygon id="${id}-shape" points="${pts}" stroke-linejoin="round" ${strokeAttrs} />${labelMarkup}\n  </g>`;
     }
 
     case 'wall-line': {
@@ -69,12 +85,12 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
       const y1 = +(el.y * ppm).toFixed(2);
       const x2 = +((el.x + el.dx) * ppm).toFixed(2);
       const y2 = +((el.y + el.dy) * ppm).toFixed(2);
-      return `  <line${transformAttr} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}"${dashAttr} stroke-linecap="round" />`;
+      return `  <line id="${id}" data-type="wall-line"${transformAttr} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}"${dashAttr} stroke-linecap="round" />`;
     }
 
     case 'point-light': {
       const r = +Math.max(4, el.radius * ppm).toFixed(2);
-      return `  <circle cx="${+(el.x * ppm).toFixed(2)}" cy="${+(el.y * ppm).toFixed(2)}" r="${r}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" fill="${el.fill}" fill-opacity="${el.fillOpacity}" />`;
+      return `  <circle id="${id}" data-type="point-light" cx="${+(el.x * ppm).toFixed(2)}" cy="${+(el.y * ppm).toFixed(2)}" r="${r}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" fill="${el.fill}" fill-opacity="${el.fillOpacity}" />`;
     }
 
     case 'linear-light': {
@@ -83,7 +99,7 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
       const x = +(el.x * ppm - w / 2).toFixed(2);
       const y = +(el.y * ppm - h / 2).toFixed(2);
       const rx = +(h / 2).toFixed(2);
-      return `  <rect${transformAttr} x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${rx}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" fill="${el.fill}" fill-opacity="${el.fillOpacity}" />`;
+      return `  <rect id="${id}" data-type="linear-light"${transformAttr} x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" ry="${rx}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" fill="${el.fill}" fill-opacity="${el.fillOpacity}" />`;
     }
 
     case 'door': {
@@ -93,7 +109,7 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
       const dir = el.flip ? -1 : 1;
       const leafX = +(x + w * 0.72).toFixed(2);
       const leafY = +(y - dir * w * 0.72).toFixed(2);
-      return `  <g${transformAttr}>
+      return `  <g id="${id}" data-type="door"${transformAttr}>
     <line x1="${x}" y1="${y - 4}" x2="${x}" y2="${y + 4}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />
     <line x1="${+(x + w).toFixed(2)}" y1="${y - 4}" x2="${+(x + w).toFixed(2)}" y2="${y + 4}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />
     <line x1="${x}" y1="${y}" x2="${leafX}" y2="${leafY}" stroke="${el.stroke}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />
@@ -101,7 +117,7 @@ function elementToSvgMarkup(el: FloorElement, ppm: number): string {
     }
 
     case 'text': {
-      return `  <text${transformAttr} x="${+(el.x * ppm).toFixed(2)}" y="${+(el.y * ppm).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.fontSize}" font-weight="${el.fontWeight ?? 'medium'}" fill="${el.color}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.text)}</text>`;
+      return `  <text id="${id}" data-type="text"${transformAttr} x="${+(el.x * ppm).toFixed(2)}" y="${+(el.y * ppm).toFixed(2)}" text-anchor="middle" dominant-baseline="central" font-size="${el.fontSize}" font-weight="${el.fontWeight ?? 'medium'}" fill="${el.color}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.text)}</text>`;
     }
   }
 }
@@ -110,7 +126,7 @@ export function generateCleanSvg(
   config: CanvasConfig,
   layers: LayerConfig[],
   elements: FloorElement[],
-  backgroundSvgDataUrl?: string | null,
+  backgroundImageUrl?: string | null,
 ): string {
   const ppm = config.pixelsPerMeter;
   const widthPx = config.widthMeters * ppm;
@@ -126,13 +142,16 @@ export function generateCleanSvg(
     })
     .sort((a, b) => layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer));
 
-  const bgMarkup = backgroundSvgDataUrl
-    ? `\n  <image href="${backgroundSvgDataUrl}" x="0" y="0" width="${widthPx}" height="${heightPx}" preserveAspectRatio="xMidYMid meet" />`
+  const bgMarkup = backgroundImageUrl
+    ? `\n  <image id="background-image" href="${backgroundImageUrl}" x="0" y="0" width="${widthPx}" height="${heightPx}" preserveAspectRatio="xMidYMid meet" />`
     : '';
 
-  const body = visibleElements.map((el) => elementToSvgMarkup(el, ppm)).join('\n');
+  const usedIds = new Set<string>();
+  const body = visibleElements
+    .map((el) => elementToSvgMarkup(el, ppm, usedIds))
+    .join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}">\n  <rect width="${widthPx}" height="${heightPx}" fill="#ffffff" />${bgMarkup}\n${body}\n</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}">\n  <rect id="canvas-bg" width="${widthPx}" height="${heightPx}" fill="#ffffff" />${bgMarkup}\n${body}\n</svg>\n`;
 }
 
 export function downloadTextFile(
@@ -150,4 +169,3 @@ export function downloadTextFile(
   a.remove();
   URL.revokeObjectURL(url);
 }
-

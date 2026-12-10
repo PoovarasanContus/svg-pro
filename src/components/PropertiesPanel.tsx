@@ -1,4 +1,6 @@
 import { Copy, Eye, EyeOff, Lock, RotateCw, Trash2, Unlock } from 'lucide-react';
+import { NumberInput } from './NumberInput';
+import { sanitizeSvgId } from '../utils/elements';
 import type {
   CanvasConfig,
   FloorElement,
@@ -10,10 +12,18 @@ interface PropertiesPanelProps {
   config: CanvasConfig;
   layers: LayerConfig[];
   selectedElements: FloorElement[];
+  hasBackgroundImage: boolean;
+  bgOpacity: number;
+  includeBgInExport: boolean;
+  onChangeBgOpacity: (opacity: number) => void;
+  onToggleIncludeBgInExport: () => void;
+  onClearBgImage: () => void;
   onUpdateConfig: (patch: Partial<CanvasConfig>) => void;
   onToggleLayerVisible: (id: LayerId) => void;
   onToggleLayerLock: (id: LayerId) => void;
   onUpdateElements: (ids: string[], patch: Partial<FloorElement>) => void;
+  onRenameElementId: (oldId: string, newId: string) => void;
+  allElementIds: string[];
   onDuplicateSelected: () => void;
   onDeleteSelected: () => void;
 }
@@ -35,10 +45,18 @@ export function PropertiesPanel({
   config,
   layers,
   selectedElements,
+  hasBackgroundImage,
+  bgOpacity,
+  includeBgInExport,
+  onChangeBgOpacity,
+  onToggleIncludeBgInExport,
+  onClearBgImage,
   onUpdateConfig,
   onToggleLayerVisible,
   onToggleLayerLock,
   onUpdateElements,
+  onRenameElementId,
+  allElementIds,
   onDuplicateSelected,
   onDeleteSelected,
 }: PropertiesPanelProps) {
@@ -92,6 +110,33 @@ export function PropertiesPanel({
             </div>
           </div>
 
+          {/* SVG Element ID */}
+          <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                SVG Element ID
+              </h3>
+              <span className="text-[10px] text-slate-400">
+                For switch / alert color
+              </span>
+            </div>
+            <input
+              type="text"
+              value={single.id}
+              onChange={(e) => {
+                const nextId = sanitizeSvgId(e.target.value);
+                if (
+                  nextId !== single.id &&
+                  !allElementIds.includes(nextId)
+                ) {
+                  onRenameElementId(single.id, nextId);
+                }
+              }}
+              placeholder="e.g. light-west-1"
+              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+            />
+          </section>
+
           {/* Label / Text Editor */}
           {single.type === 'text' && (
             <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
@@ -109,15 +154,12 @@ export function PropertiesPanel({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
                   <span className="text-[11px] text-slate-600">Font Size</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     min={8}
                     max={72}
                     value={single.fontSize}
-                    onChange={(e) =>
-                      onUpdateElements([single.id], {
-                        fontSize: Math.max(8, Number(e.target.value) || 14),
-                      })
+                    onChange={(fontSize) =>
+                      onUpdateElements([single.id], { fontSize })
                     }
                     className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs"
                   />
@@ -156,15 +198,12 @@ export function PropertiesPanel({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
                   <span className="text-[11px] text-slate-600">Font Size</span>
-                  <input
-                    type="number"
+                  <NumberInput
                     min={8}
                     max={48}
                     value={single.labelSize ?? 13}
-                    onChange={(e) =>
-                      onUpdateElements([single.id], {
-                        labelSize: Math.max(8, Number(e.target.value) || 13),
-                      })
+                    onChange={(labelSize) =>
+                      onUpdateElements([single.id], { labelSize })
                     }
                     className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs"
                   />
@@ -680,6 +719,49 @@ export function PropertiesPanel({
                 </select>
               </label>
             </section>
+
+            {hasBackgroundImage && (
+              <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                    Background Image
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={onClearBgImage}
+                    className="text-[11px] font-medium text-red-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-600">Opacity</span>
+                    <span className="text-[11px] font-medium text-slate-700">
+                      {Math.round(bgOpacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={bgOpacity}
+                    onChange={(e) => onChangeBgOpacity(Number(e.target.value))}
+                    className="mt-1 w-full accent-blue-600"
+                  />
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={includeBgInExport}
+                    onChange={onToggleIncludeBgInExport}
+                    className="rounded border-slate-300 accent-blue-600"
+                  />
+                  Include in SVG Export
+                </label>
+              </section>
+            )}
 
             <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               <h3 className="mb-2.5 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">

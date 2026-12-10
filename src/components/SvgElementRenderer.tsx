@@ -261,6 +261,7 @@ export function SvgElementRenderer({
 
   return (
     <g
+      id={element.id}
       transform={transform}
       onMouseDown={(e) => onMouseDown(e, element)}
       className={isLocked ? 'cursor-not-allowed' : 'cursor-move'}

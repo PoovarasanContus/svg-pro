@@ -15,12 +15,17 @@ import type {
 } from './types/editor';
 import { createId } from './utils/elements';
 import { downloadTextFile, generateCleanSvg } from './utils/exportSvg';
+import { parseSvgToElements } from './utils/importSvg';
 
 export function App() {
   const [config, setConfig] = useState<CanvasConfig>(DEFAULT_CANVAS_CONFIG);
   const [layers, setLayers] = useState<LayerConfig[]>(DEFAULT_LAYERS);
   const [elements, setElements] = useState<FloorElement[]>([]);
-  const [backgroundSvgUrl, setBackgroundSvgUrl] = useState<string | null>(null);
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(
+    null,
+  );
+  const [bgOpacity, setBgOpacity] = useState<number>(0.75);
+  const [includeBgInExport, setIncludeBgInExport] = useState<boolean>(true);
   const [past, setPast] = useState<FloorElement[][]>([]);
   const [future, setFuture] = useState<FloorElement[][]>([]);
   const [clipboard, setClipboard] = useState<FloorElement[]>([]);
@@ -109,6 +114,13 @@ export function App() {
     );
   };
 
+  const handleRenameElementId = (oldId: string, newId: string) => {
+    commitElements((prev) =>
+      prev.map((el) => (el.id === oldId ? { ...el, id: newId } : el)),
+    );
+    setSelectedIds((prev) => prev.map((id) => (id === oldId ? newId : id)));
+  };
+
   const handleDuplicateSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
     const toDup = elements.filter((el) => selectedIds.includes(el.id));
@@ -158,10 +170,28 @@ export function App() {
     }
   };
 
-  const handleImportBgSvg = async (file: File) => {
+  const handleImportEditableSvg = async (file: File) => {
     const text = await file.text();
-    const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
-    setBackgroundSvgUrl(encoded);
+    const parsed = parseSvgToElements(text, config);
+    if (parsed.length > 0) {
+      commitElements((prev) => [...prev, ...parsed]);
+      setSelectedIds(parsed.map((p) => p.id));
+      setActiveTool('select');
+    } else {
+      // Fallback to background image if SVG contains only embedded raster/complex paths
+      const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+      setBackgroundImageUrl(encoded);
+    }
+  };
+
+  const handleUploadBgImage = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setBackgroundImageUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleDownloadSvg = () => {
@@ -169,7 +199,7 @@ export function App() {
       config,
       layers,
       elements,
-      backgroundSvgUrl,
+      includeBgInExport ? backgroundImageUrl : null,
     );
     downloadTextFile('floor-plan.svg', svgContent, 'image/svg+xml');
   };
@@ -254,7 +284,7 @@ export function App() {
         zoom={zoom}
         canUndo={past.length > 0}
         canRedo={future.length > 0}
-        hasBackgroundSvg={Boolean(backgroundSvgUrl)}
+        hasBackgroundImage={Boolean(backgroundImageUrl)}
         onUndo={handleUndo}
         onRedo={handleRedo}
         onToggleGrid={() => handleUpdateConfig({ showGrid: !config.showGrid })}
@@ -270,8 +300,9 @@ export function App() {
         onLoadSample={handleLoadSample}
         onSaveJson={handleSaveJson}
         onLoadJson={handleLoadJson}
-        onImportBgSvg={handleImportBgSvg}
-        onClearBgSvg={() => setBackgroundSvgUrl(null)}
+        onImportEditableSvg={handleImportEditableSvg}
+        onUploadBgImage={handleUploadBgImage}
+        onClearBgImage={() => setBackgroundImageUrl(null)}
         onDownloadSvg={handleDownloadSvg}
       />
 
@@ -284,7 +315,8 @@ export function App() {
           elements={elements}
           selectedIds={selectedIds}
           activeTool={activeTool}
-          backgroundSvgUrl={backgroundSvgUrl}
+          backgroundImageUrl={backgroundImageUrl}
+          bgOpacity={bgOpacity}
           zoom={zoom}
           pan={pan}
           onZoomChange={setZoom}
@@ -300,10 +332,20 @@ export function App() {
           config={config}
           layers={layers}
           selectedElements={selectedElements}
+          hasBackgroundImage={Boolean(backgroundImageUrl)}
+          bgOpacity={bgOpacity}
+          includeBgInExport={includeBgInExport}
+          onChangeBgOpacity={setBgOpacity}
+          onToggleIncludeBgInExport={() =>
+            setIncludeBgInExport((prev) => !prev)
+          }
+          onClearBgImage={() => setBackgroundImageUrl(null)}
           onUpdateConfig={handleUpdateConfig}
           onToggleLayerVisible={handleToggleLayerVisible}
           onToggleLayerLock={handleToggleLayerLock}
           onUpdateElements={handleUpdateElements}
+          onRenameElementId={handleRenameElementId}
+          allElementIds={elements.map((e) => e.id)}
           onDuplicateSelected={handleDuplicateSelected}
           onDeleteSelected={handleDeleteSelected}
         />

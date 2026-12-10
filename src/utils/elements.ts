@@ -12,11 +12,17 @@ import type {
   WallLineElement,
 } from '../types/editor';
 
-export function createId(): string {
+export function createId(prefix = 'el'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
+    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
   }
-  return `el_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function sanitizeSvgId(raw: string): string {
+  const cleaned = raw.trim().replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!cleaned) return createId('el');
+  return /^[A-Za-z]/.test(cleaned) ? cleaned : `el-${cleaned}`;
 }
 
 export function getHexagonPoints(radius: number): Point[] {
