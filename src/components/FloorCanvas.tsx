@@ -388,14 +388,71 @@ export function FloorCanvas({
             }
           }
 
+          if (el.type === 'point-light' && handle.type === 'point-radius') {
+            const dist = Math.max(0.15, Math.hypot(rawPt.x - el.x, rawPt.y - el.y));
+            return { ...el, radius: +dist.toFixed(2) };
+          }
+
           if (
             (el.type === 'custom-shape' || el.type === 'floor-outline') &&
-            handle.type === 'poly-vertex'
+            (origElement.type === 'custom-shape' ||
+              origElement.type === 'floor-outline')
           ) {
-            const nextPts = el.points.map((p, idx) =>
-              idx === handle.index ? { x: pt.x - el.x, y: pt.y - el.y } : p,
-            );
-            return { ...el, points: nextPts };
+            if (handle.type === 'poly-vertex') {
+              const nextPts = el.points.map((p, idx) =>
+                idx === handle.index ? { x: pt.x - el.x, y: pt.y - el.y } : p,
+              );
+              return { ...el, points: nextPts };
+            }
+
+            if (
+              handle.type === 'poly-se' ||
+              handle.type === 'poly-nw' ||
+              handle.type === 'poly-ne' ||
+              handle.type === 'poly-sw'
+            ) {
+              const xs = origElement.points.map((p) => origElement.x + p.x);
+              const ys = origElement.points.map((p) => origElement.y + p.y);
+              const minX = Math.min(...xs);
+              const maxX = Math.max(...xs);
+              const minY = Math.min(...ys);
+              const maxY = Math.max(...ys);
+              const origW = Math.max(0.1, maxX - minX);
+              const origH = Math.max(0.1, maxY - minY);
+
+              let newMinX = minX;
+              let newMaxX = maxX;
+              let newMinY = minY;
+              let newMaxY = maxY;
+
+              if (handle.type === 'poly-se' || handle.type === 'poly-ne') {
+                newMaxX = Math.max(minX + 0.3, pt.x);
+              }
+              if (handle.type === 'poly-sw' || handle.type === 'poly-nw') {
+                newMinX = Math.min(maxX - 0.3, pt.x);
+              }
+              if (handle.type === 'poly-se' || handle.type === 'poly-sw') {
+                newMaxY = Math.max(minY + 0.3, pt.y);
+              }
+              if (handle.type === 'poly-ne' || handle.type === 'poly-nw') {
+                newMinY = Math.min(maxY - 0.3, pt.y);
+              }
+
+              const sx = (newMaxX - newMinX) / origW;
+              const sy = (newMaxY - newMinY) / origH;
+
+              const scaledPts = origElement.points.map((p) => {
+                const absX = origElement.x + p.x;
+                const absY = origElement.y + p.y;
+                const nx = newMinX + (absX - minX) * sx;
+                const ny = newMinY + (absY - minY) * sy;
+                return {
+                  x: +(nx - origElement.x).toFixed(3),
+                  y: +(ny - origElement.y).toFixed(3),
+                };
+              });
+              return { ...el, points: scaledPts };
+            }
           }
 
           return el;

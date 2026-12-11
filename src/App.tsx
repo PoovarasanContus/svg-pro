@@ -185,6 +185,13 @@ export function App() {
   };
 
   const handleUploadBgImage = (file: File) => {
+    if (
+      file.type === 'image/svg+xml' ||
+      file.name.toLowerCase().endsWith('.svg')
+    ) {
+      void handleImportEditableSvg(file);
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {

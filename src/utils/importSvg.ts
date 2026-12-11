@@ -48,14 +48,210 @@ function parseTranslate(transform: string | null): Point {
   };
 }
 
+function parsePathToPolylines(d: string): { points: Point[]; closed: boolean }[] {
+  const subpaths: { points: Point[]; closed: boolean }[] = [];
+  const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g);
+  if (!tokens) return subpaths;
+
+  let i = 0;
+  let cmd = '';
+  let cx = 0;
+  let cy = 0;
+  let sx = 0;
+  let sy = 0;
+  let current: Point[] = [];
+
+  const nextNum = () => {
+    const v = parseFloat(tokens[i++]);
+    return Number.isFinite(v) ? v : 0;
+  };
+
+  const flush = (closed: boolean) => {
+    if (current.length >= 2) {
+      subpaths.push({ points: current, closed });
+    }
+    current = [];
+  };
+
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (/^[a-zA-Z]$/.test(t)) {
+      cmd = t;
+      i++;
+      if (cmd === 'Z' || cmd === 'z') {
+        cx = sx;
+        cy = sy;
+        flush(true);
+        continue;
+      }
+    }
+
+    switch (cmd) {
+      case 'M':
+        flush(false);
+        cx = nextNum();
+        cy = nextNum();
+        sx = cx;
+        sy = cy;
+        current.push({ x: cx, y: cy });
+        cmd = 'L';
+        break;
+      case 'm':
+        flush(false);
+        cx += nextNum();
+        cy += nextNum();
+        sx = cx;
+        sy = cy;
+        current.push({ x: cx, y: cy });
+        cmd = 'l';
+        break;
+      case 'L':
+        cx = nextNum();
+        cy = nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'l':
+        cx += nextNum();
+        cy += nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'H':
+        cx = nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'h':
+        cx += nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'V':
+        cy = nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'v':
+        cy += nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'C': {
+        const x1 = nextNum();
+        const y1 = nextNum();
+        const x2 = nextNum();
+        const y2 = nextNum();
+        const x3 = nextNum();
+        const y3 = nextNum();
+        const steps = 8;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const u = 1 - t;
+          current.push({
+            x: u * u * u * cx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+            y: u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
+          });
+        }
+        cx = x3;
+        cy = y3;
+        break;
+      }
+      case 'c': {
+        const x1 = cx + nextNum();
+        const y1 = cy + nextNum();
+        const x2 = cx + nextNum();
+        const y2 = cy + nextNum();
+        const x3 = cx + nextNum();
+        const y3 = cy + nextNum();
+        const steps = 8;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const u = 1 - t;
+          current.push({
+            x: u * u * u * cx + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
+            y: u * u * u * cy + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3,
+          });
+        }
+        cx = x3;
+        cy = y3;
+        break;
+      }
+      case 'Q': {
+        const x1 = nextNum();
+        const y1 = nextNum();
+        const x2 = nextNum();
+        const y2 = nextNum();
+        const steps = 6;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const u = 1 - t;
+          current.push({
+            x: u * u * cx + 2 * u * t * x1 + t * t * x2,
+            y: u * u * cy + 2 * u * t * y1 + t * t * y2,
+          });
+        }
+        cx = x2;
+        cy = y2;
+        break;
+      }
+      case 'q': {
+        const x1 = cx + nextNum();
+        const y1 = cy + nextNum();
+        const x2 = cx + nextNum();
+        const y2 = cy + nextNum();
+        const steps = 6;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const u = 1 - t;
+          current.push({
+            x: u * u * cx + 2 * u * t * x1 + t * t * x2,
+            y: u * u * cy + 2 * u * t * y1 + t * t * y2,
+          });
+        }
+        cx = x2;
+        cy = y2;
+        break;
+      }
+      case 'S':
+        i += 2;
+        cx = nextNum();
+        cy = nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 's':
+        i += 2;
+        cx += nextNum();
+        cy += nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'A':
+        i += 5;
+        cx = nextNum();
+        cy = nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      case 'a':
+        i += 5;
+        cx += nextNum();
+        cy += nextNum();
+        current.push({ x: cx, y: cy });
+        break;
+      default:
+        i++;
+        break;
+    }
+  }
+  flush(false);
+  return subpaths;
+}
+
 function getEffectiveStyle(el: Element, attr: string, fallback: string): string {
-  const direct = el.getAttribute(attr);
-  if (direct) return direct;
-  const style = el.getAttribute('style');
-  if (style) {
-    const regex = new RegExp(`(?:^|;)\\s*${attr}\\s*:\\s*([^;]+)`, 'i');
-    const m = style.match(regex);
-    if (m) return m[1].trim();
+  let curr: Element | null = el;
+  while (curr) {
+    const direct = curr.getAttribute(attr);
+    if (direct) return direct;
+    const style = curr.getAttribute('style');
+    if (style) {
+      const regex = new RegExp(`(?:^|;)\\s*${attr}\\s*:\\s*([^;]+)`, 'i');
+      const m = style.match(regex);
+      if (m) return m[1].trim();
+    }
+    curr = curr.parentElement;
   }
   return fallback;
 }
@@ -128,6 +324,19 @@ export function parseSvgToElements(
 
     const tag = node.tagName.toLowerCase();
 
+    if (
+      tag === 'defs' ||
+      tag === 'clippath' ||
+      tag === 'mask' ||
+      tag === 'pattern' ||
+      tag === 'style' ||
+      tag === 'title' ||
+      tag === 'desc' ||
+      tag === 'metadata'
+    ) {
+      return;
+    }
+
     if (tag === 'g' || tag === 'svg') {
       for (const child of Array.from(node.children)) {
         walk(child, rot, { x: tx, y: ty });
@@ -135,11 +344,7 @@ export function parseSvgToElements(
       return;
     }
 
-    const stroke = getEffectiveStyle(node, 'stroke', '#64748b');
-    const strokeWidth = parseNum(
-      getEffectiveStyle(node, 'stroke-width', '2'),
-      2,
-    );
+    const rawStroke = getEffectiveStyle(node, 'stroke', '');
     const fill = getEffectiveStyle(node, 'fill', 'none');
     const fillOpacityRaw = getEffectiveStyle(node, 'fill-opacity', '');
     const fillOpacity =
@@ -148,6 +353,11 @@ export function parseSvgToElements(
         : fillOpacityRaw
           ? parseNum(fillOpacityRaw, 1)
           : 1;
+    const stroke = rawStroke || (fillOpacity > 0 ? 'none' : '#64748b');
+    const strokeWidth =
+      stroke === 'none'
+        ? 0
+        : parseNum(getEffectiveStyle(node, 'stroke-width', '2'), 2);
     const dash = getEffectiveStyle(node, 'stroke-dasharray', '');
 
     if (tag === 'rect') {
@@ -261,10 +471,17 @@ export function parseSvgToElements(
       return;
     }
 
-    if (tag === 'circle') {
+    if (tag === 'circle' || tag === 'ellipse') {
       const cx = toMeterX(parseNum(node.getAttribute('cx')) + tx);
       const cy = toMeterY(parseNum(node.getAttribute('cy')) + ty);
-      const r = Math.max(0.15, toMeterLen(parseNum(node.getAttribute('r'), 6)));
+      const rawR =
+        tag === 'circle'
+          ? parseNum(node.getAttribute('r'), 6)
+          : Math.max(
+              parseNum(node.getAttribute('rx'), 6),
+              parseNum(node.getAttribute('ry'), 6),
+            );
+      const r = Math.max(0.15, toMeterLen(rawR));
       const el: PointLightElement = {
         id: pickNodeId(node, 'light'),
         type: 'point-light',
@@ -273,12 +490,67 @@ export function parseSvgToElements(
         y: cy,
         radius: r,
         rotation: rot,
-        stroke: stroke === 'none' ? '#1d4ed8' : stroke,
+        stroke: stroke === 'none' ? '#0f172a' : stroke,
         strokeWidth,
-        fill: fill === 'none' ? '#2563eb' : fill,
-        fillOpacity: fill === 'none' ? 1 : fillOpacity,
+        fill: fill === 'none' ? '#ffffff' : fill,
+        fillOpacity,
       };
       results.push(el);
+      return;
+    }
+
+    if (tag === 'path') {
+      const d = node.getAttribute('d') || '';
+      const subpaths = parsePathToPolylines(d);
+      for (const sub of subpaths) {
+        if (sub.points.length === 2 && !sub.closed) {
+          const x1 = toMeterX(sub.points[0].x + tx);
+          const y1 = toMeterY(sub.points[0].y + ty);
+          const x2 = toMeterX(sub.points[1].x + tx);
+          const y2 = toMeterY(sub.points[1].y + ty);
+          const el: WallLineElement = {
+            id: pickNodeId(node, 'wall'),
+            type: 'wall-line',
+            layer: 'floor',
+            x: x1,
+            y: y1,
+            dx: +(x2 - x1).toFixed(2),
+            dy: +(y2 - y1).toFixed(2),
+            rotation: rot,
+            stroke: stroke === 'none' ? '#64748b' : stroke,
+            strokeWidth,
+            strokeDasharray: dash || undefined,
+            fill: 'none',
+            fillOpacity: 0,
+          };
+          results.push(el);
+        } else if (sub.points.length >= 2) {
+          const originX = toMeterX(sub.points[0].x + tx);
+          const originY = toMeterY(sub.points[0].y + ty);
+          const relPts = sub.points.map((p) => ({
+            x: +(toMeterX(p.x + tx) - originX).toFixed(2),
+            y: +(toMeterY(p.y + ty) - originY).toFixed(2),
+          }));
+          const isOutline =
+            (stroke === '#0f172a' || stroke === '#000000' || stroke === 'black') &&
+            fillOpacity === 0;
+          const el: PolygonElement = {
+            id: pickNodeId(node, isOutline ? 'outline' : 'shape'),
+            type: isOutline ? 'floor-outline' : 'custom-shape',
+            layer: isOutline ? 'floor' : 'zones',
+            x: originX,
+            y: originY,
+            points: relPts,
+            rotation: rot,
+            stroke: stroke === 'none' ? '#0284c7' : stroke,
+            strokeWidth,
+            strokeDasharray: dash || undefined,
+            fill: fill === 'none' ? '#ffffff' : fill,
+            fillOpacity,
+          };
+          results.push(el);
+        }
+      }
       return;
     }
 

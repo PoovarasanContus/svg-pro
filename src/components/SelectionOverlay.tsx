@@ -13,6 +13,11 @@ export type HandleKind =
   | { type: 'door-end' }
   | { type: 'line-start' }
   | { type: 'line-end' }
+  | { type: 'point-radius' }
+  | { type: 'poly-nw' }
+  | { type: 'poly-ne' }
+  | { type: 'poly-sw' }
+  | { type: 'poly-se' }
   | { type: 'poly-vertex'; index: number };
 
 interface SelectionOverlayProps {
@@ -215,25 +220,69 @@ export function SelectionOverlay({
 
     case 'custom-shape':
     case 'floor-outline': {
-      const minY =
-        Math.min(...el.points.map((p) => (el.y + p.y) * ppm)) || cy;
+      const xs = el.points.map((p) => (el.x + p.x) * ppm);
+      const ys = el.points.map((p) => (el.y + p.y) * ppm);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
       return (
         <g transform={transform}>
+          <rect
+            x={minX}
+            y={minY}
+            width={Math.max(4, maxX - minX)}
+            height={Math.max(4, maxY - minY)}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth={1.25}
+            strokeDasharray="4 3"
+            pointerEvents="none"
+          />
           {renderRotateHandle(minY)}
-          {el.points.map((p, idx) =>
-            renderHandle(
-              (el.x + p.x) * ppm,
-              (el.y + p.y) * ppm,
-              { type: 'poly-vertex', index: idx },
-              `v-${idx}`,
-              'move',
-            ),
+          {renderHandle(minX, minY, { type: 'poly-nw' }, 'pnw', 'nwse-resize')}
+          {renderHandle(maxX, minY, { type: 'poly-ne' }, 'pne', 'nesw-resize')}
+          {renderHandle(minX, maxY, { type: 'poly-sw' }, 'psw', 'nesw-resize')}
+          {renderHandle(maxX, maxY, { type: 'poly-se' }, 'pse', 'nwse-resize')}
+          {el.points.length <= 16 &&
+            el.points.map((p, idx) =>
+              renderHandle(
+                (el.x + p.x) * ppm,
+                (el.y + p.y) * ppm,
+                { type: 'poly-vertex', index: idx },
+                `v-${idx}`,
+                'move',
+              ),
+            )}
+        </g>
+      );
+    }
+
+    case 'point-light': {
+      const rPx = Math.max(4, el.radius * ppm);
+      return (
+        <g transform={transform}>
+          <circle
+            cx={cx}
+            cy={cy}
+            r={rPx + 3}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth={1.25}
+            strokeDasharray="3 3"
+            pointerEvents="none"
+          />
+          {renderHandle(
+            cx + rPx + 3,
+            cy,
+            { type: 'point-radius' },
+            'prad',
+            'ew-resize',
           )}
         </g>
       );
     }
 
-    case 'point-light':
     case 'text': {
       return (
         <g transform={transform}>
@@ -247,7 +296,7 @@ export function SelectionOverlay({
             strokeDasharray="3 3"
             pointerEvents="none"
           />
-          {el.type === 'text' && renderRotateHandle(cy - 12)}
+          {renderRotateHandle(cy - 12)}
         </g>
       );
     }
