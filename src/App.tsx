@@ -16,6 +16,7 @@ import type {
 import { createId } from './utils/elements';
 import { downloadTextFile, generateCleanSvg } from './utils/exportSvg';
 import { parseSvgToElements } from './utils/importSvg';
+import { traceImageToElements } from './utils/traceImage';
 
 export function App() {
   const [config, setConfig] = useState<CanvasConfig>(DEFAULT_CANVAS_CONFIG);
@@ -25,6 +26,10 @@ export function App() {
     null,
   );
   const [bgOpacity, setBgOpacity] = useState<number>(0.75);
+  const [bgScale, setBgScale] = useState<number>(1);
+  const [bgOffset, setBgOffset] = useState<Point>({ x: 0, y: 0 });
+  const [bgThreshold, setBgThreshold] = useState<number>(165);
+  const [isTracing, setIsTracing] = useState<boolean>(false);
   const [includeBgInExport, setIncludeBgInExport] = useState<boolean>(true);
   const [past, setPast] = useState<FloorElement[][]>([]);
   const [future, setFuture] = useState<FloorElement[][]>([]);
@@ -207,8 +212,35 @@ export function App() {
       layers,
       elements,
       includeBgInExport ? backgroundImageUrl : null,
+      bgScale,
+      bgOffset,
     );
     downloadTextFile('floor-plan.svg', svgContent, 'image/svg+xml');
+  };
+
+  const handleAutoTraceImage = async () => {
+    if (!backgroundImageUrl || isTracing) return;
+    setIsTracing(true);
+    try {
+      const traced = await traceImageToElements(
+        backgroundImageUrl,
+        config,
+        bgThreshold,
+        bgScale,
+        bgOffset,
+      );
+      if (traced.length > 0) {
+        // Replace previous auto-traced elements instead of stacking duplicates
+        commitElements((prev) => [
+          ...prev.filter((el) => !el.id.startsWith('trace-')),
+          ...traced,
+        ]);
+        setIncludeBgInExport(false);
+        setActiveTool('select');
+      }
+    } finally {
+      setIsTracing(false);
+    }
   };
 
   useEffect(() => {
@@ -324,6 +356,8 @@ export function App() {
           activeTool={activeTool}
           backgroundImageUrl={backgroundImageUrl}
           bgOpacity={bgOpacity}
+          bgScale={bgScale}
+          bgOffset={bgOffset}
           zoom={zoom}
           pan={pan}
           onZoomChange={setZoom}
@@ -341,8 +375,16 @@ export function App() {
           selectedElements={selectedElements}
           hasBackgroundImage={Boolean(backgroundImageUrl)}
           bgOpacity={bgOpacity}
+          bgScale={bgScale}
+          bgOffset={bgOffset}
+          bgThreshold={bgThreshold}
+          isTracing={isTracing}
           includeBgInExport={includeBgInExport}
           onChangeBgOpacity={setBgOpacity}
+          onChangeBgScale={setBgScale}
+          onChangeBgOffset={setBgOffset}
+          onChangeBgThreshold={setBgThreshold}
+          onAutoTraceImage={handleAutoTraceImage}
           onToggleIncludeBgInExport={() =>
             setIncludeBgInExport((prev) => !prev)
           }

@@ -131,6 +131,8 @@ export function generateCleanSvg(
   layers: LayerConfig[],
   elements: FloorElement[],
   backgroundImageUrl?: string | null,
+  bgScale = 1,
+  bgOffset = { x: 0, y: 0 },
 ): string {
   const ppm = config.pixelsPerMeter;
   const widthPx = config.widthMeters * ppm;
@@ -147,7 +149,7 @@ export function generateCleanSvg(
     .sort((a, b) => layerOrder.indexOf(a.layer) - layerOrder.indexOf(b.layer));
 
   const bgMarkup = backgroundImageUrl
-    ? `\n  <image id="background-image" href="${backgroundImageUrl}" x="0" y="0" width="${widthPx}" height="${heightPx}" preserveAspectRatio="xMidYMid meet" />`
+    ? `\n  <image id="background-image" href="${backgroundImageUrl}" x="${+(bgOffset.x * ppm).toFixed(2)}" y="${+(bgOffset.y * ppm).toFixed(2)}" width="${+(widthPx * bgScale).toFixed(2)}" height="${+(heightPx * bgScale).toFixed(2)}" preserveAspectRatio="xMidYMid meet" />`
     : '';
 
   const usedIds = new Set<string>();

@@ -1,5 +1,5 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Copy, Eye, EyeOff, Lock, RotateCw, Trash2, Unlock } from 'lucide-react';
+import { Copy, Eye, EyeOff, Lock, RotateCw, Sparkles, Trash2, Unlock } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { sanitizeSvgId } from '../utils/elements';
 import type {
@@ -7,6 +7,7 @@ import type {
   FloorElement,
   LayerConfig,
   LayerId,
+  Point,
 } from '../types/editor';
 
 interface PropertiesPanelProps {
@@ -15,8 +16,16 @@ interface PropertiesPanelProps {
   selectedElements: FloorElement[];
   hasBackgroundImage: boolean;
   bgOpacity: number;
+  bgScale: number;
+  bgOffset: Point;
+  bgThreshold: number;
+  isTracing: boolean;
   includeBgInExport: boolean;
   onChangeBgOpacity: (opacity: number) => void;
+  onChangeBgScale: (scale: number) => void;
+  onChangeBgOffset: (offset: Point) => void;
+  onChangeBgThreshold: (threshold: number) => void;
+  onAutoTraceImage: () => void;
   onToggleIncludeBgInExport: () => void;
   onClearBgImage: () => void;
   onUpdateConfig: (patch: Partial<CanvasConfig>) => void;
@@ -124,8 +133,16 @@ export function PropertiesPanel({
   selectedElements,
   hasBackgroundImage,
   bgOpacity,
+  bgScale,
+  bgOffset,
+  bgThreshold,
+  isTracing,
   includeBgInExport,
   onChangeBgOpacity,
+  onChangeBgScale,
+  onChangeBgOffset,
+  onChangeBgThreshold,
+  onAutoTraceImage,
   onToggleIncludeBgInExport,
   onClearBgImage,
   onUpdateConfig,
@@ -817,6 +834,71 @@ export function PropertiesPanel({
                     onChange={(e) => onChangeBgOpacity(Number(e.target.value))}
                     className="mt-1 w-full accent-blue-600"
                   />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-600">Scale</span>
+                    <span className="text-[11px] font-medium text-slate-700">
+                      {Math.round(bgScale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={2}
+                    step={0.05}
+                    value={bgScale}
+                    onChange={(e) => onChangeBgScale(Number(e.target.value))}
+                    className="mt-1 w-full accent-blue-600"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="text-[11px] text-slate-600">Offset X (m)</span>
+                    <NumberInput
+                      step={0.5}
+                      value={bgOffset.x}
+                      onChange={(x) => onChangeBgOffset({ ...bgOffset, x })}
+                      className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-[11px] text-slate-600">Offset Y (m)</span>
+                    <NumberInput
+                      step={0.5}
+                      value={bgOffset.y}
+                      onChange={(y) => onChangeBgOffset({ ...bgOffset, y })}
+                      className="mt-1 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs"
+                    />
+                  </label>
+                </div>
+                <div className="border-t border-slate-200 pt-2.5 space-y-2">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-600">Trace Sensitivity</span>
+                      <span className="text-[11px] font-medium text-slate-700">
+                        {bgThreshold}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={60}
+                      max={230}
+                      step={5}
+                      value={bgThreshold}
+                      onChange={(e) => onChangeBgThreshold(Number(e.target.value))}
+                      className="mt-1 w-full accent-blue-600"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isTracing}
+                    onClick={onAutoTraceImage}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white shadow-2xs transition hover:bg-blue-700 disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {isTracing ? 'Tracing...' : 'Auto-Trace to Editable SVG'}
+                  </button>
                 </div>
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
                   <input

@@ -26,6 +26,8 @@ interface FloorCanvasProps {
   activeTool: ToolType;
   backgroundImageUrl?: string | null;
   bgOpacity?: number;
+  bgScale?: number;
+  bgOffset?: Point;
   zoom: number;
   pan: Point;
   onZoomChange: (nextZoom: number) => void;
@@ -50,6 +52,8 @@ export function FloorCanvas({
   activeTool,
   backgroundImageUrl,
   bgOpacity = 0.75,
+  bgScale = 1,
+  bgOffset = { x: 0, y: 0 },
   zoom,
   pan,
   onZoomChange,
@@ -662,10 +666,10 @@ export function FloorCanvas({
             {backgroundImageUrl && (
               <image
                 href={backgroundImageUrl}
-                x={0}
-                y={0}
-                width={widthPx}
-                height={heightPx}
+                x={bgOffset.x * ppm}
+                y={bgOffset.y * ppm}
+                width={widthPx * bgScale}
+                height={heightPx * bgScale}
                 preserveAspectRatio="xMidYMid meet"
                 opacity={bgOpacity}
                 pointerEvents="none"
