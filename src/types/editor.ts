@@ -69,6 +69,7 @@ export interface PolygonElement extends BaseElement {
   type: 'custom-shape' | 'floor-outline';
   /** Vertices in meters relative to (x, y) */
   points: Point[];
+  closed?: boolean;
   label?: string;
   labelSize?: number;
   labelColor?: string;

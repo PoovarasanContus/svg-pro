@@ -240,6 +240,29 @@ function parsePathToPolylines(d: string): { points: Point[]; closed: boolean }[]
   return subpaths;
 }
 
+const NAMED_COLORS: Record<string, string> = {
+  black: '#000000',
+  white: '#ffffff',
+  red: '#ef4444',
+  green: '#22c55e',
+  blue: '#2563eb',
+  yellow: '#eab308',
+  gray: '#64748b',
+  grey: '#64748b',
+  currentcolor: '#0f172a',
+};
+
+function normalizeColor(raw: string): string {
+  const c = raw.trim();
+  if (!c || c === 'none' || c === 'transparent') return c;
+  const lower = c.toLowerCase();
+  if (NAMED_COLORS[lower]) return NAMED_COLORS[lower];
+  if (/^#[0-9a-f]{3}$/i.test(c)) {
+    return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}`;
+  }
+  return c;
+}
+
 function getEffectiveStyle(el: Element, attr: string, fallback: string): string {
   let curr: Element | null = el;
   while (curr) {
@@ -344,8 +367,8 @@ export function parseSvgToElements(
       return;
     }
 
-    const rawStroke = getEffectiveStyle(node, 'stroke', '');
-    const fill = getEffectiveStyle(node, 'fill', 'none');
+    const rawStroke = normalizeColor(getEffectiveStyle(node, 'stroke', ''));
+    const fill = normalizeColor(getEffectiveStyle(node, 'fill', 'none'));
     const fillOpacityRaw = getEffectiveStyle(node, 'fill-opacity', '');
     const fillOpacity =
       fill === 'none' || fill === 'transparent'
@@ -353,6 +376,16 @@ export function parseSvgToElements(
         : fillOpacityRaw
           ? parseNum(fillOpacityRaw, 1)
           : 1;
+
+    // Skip invisible spacer shapes (e.g. <path d="M0 0h24v24H0z" fill="none"/>)
+    if (
+      tag !== 'text' &&
+      fillOpacity === 0 &&
+      (!rawStroke || rawStroke === 'none' || rawStroke === 'transparent')
+    ) {
+      return;
+    }
+
     const stroke = rawStroke || (fillOpacity > 0 ? 'none' : '#64748b');
     const strokeWidth =
       stroke === 'none'
@@ -436,6 +469,7 @@ export function parseSvgToElements(
         x: originX,
         y: originY,
         points: relPts,
+        closed: tag === 'polygon',
         rotation: rot,
         stroke: stroke === 'none' ? '#0284c7' : stroke,
         strokeWidth,
@@ -541,6 +575,7 @@ export function parseSvgToElements(
             x: originX,
             y: originY,
             points: relPts,
+            closed: sub.closed || fillOpacity > 0,
             rotation: rot,
             stroke: stroke === 'none' ? '#0284c7' : stroke,
             strokeWidth,

@@ -77,7 +77,11 @@ function elementToSvgMarkup(
       const labelMarkup = el.label
         ? `\n    <text id="${id}-label" x="${cxPx}" y="${cyPx}" text-anchor="middle" dominant-baseline="central" font-size="${el.labelSize ?? 13}" fill="${el.labelColor ?? '#0f172a'}" font-family="system-ui, -apple-system, sans-serif">${escapeXml(el.label)}</text>`
         : '';
-      return `  <g id="${id}" data-type="${el.type}"${transformAttr}>\n    <polygon id="${id}-shape" points="${pts}" stroke-linejoin="round" ${strokeAttrs} />${labelMarkup}\n  </g>`;
+      const isClosed = el.closed !== false;
+      const shapeTag = isClosed
+        ? `<polygon id="${id}-shape" points="${pts}" stroke-linejoin="round" ${strokeAttrs} />`
+        : `<polyline id="${id}-shape" points="${pts}" stroke-linecap="round" stroke-linejoin="round" ${strokeAttrs} />`;
+      return `  <g id="${id}" data-type="${el.type}"${transformAttr}>\n    ${shapeTag}${labelMarkup}\n  </g>`;
     }
 
     case 'wall-line': {

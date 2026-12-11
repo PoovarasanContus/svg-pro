@@ -97,14 +97,25 @@ export function SvgElementRenderer({
         const pts = element.points
           .map((p) => `${(element.x + p.x) * ppm},${(element.y + p.y) * ppm}`)
           .join(' ');
+        const isClosed = element.closed !== false;
         return (
           <>
-            <polygon
-              points={pts}
-              strokeLinejoin="round"
-              {...commonStrokeProps}
-              pointerEvents="all"
-            />
+            {isClosed ? (
+              <polygon
+                points={pts}
+                strokeLinejoin="round"
+                {...commonStrokeProps}
+                pointerEvents="all"
+              />
+            ) : (
+              <polyline
+                points={pts}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                {...commonStrokeProps}
+                pointerEvents="all"
+              />
+            )}
             {element.label && (
               <text
                 x={cxPx}
