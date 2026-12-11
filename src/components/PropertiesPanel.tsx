@@ -1,3 +1,4 @@
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Copy, Eye, EyeOff, Lock, RotateCw, Trash2, Unlock } from 'lucide-react';
 import { NumberInput } from './NumberInput';
 import { sanitizeSvgId } from '../utils/elements';
@@ -40,6 +41,82 @@ const COLOR_SWATCHES = [
   '#bbf7d0',
   '#fde68a',
 ];
+
+function IdInput({
+  value,
+  allElementIds,
+  onRename,
+}: {
+  value: string;
+  allElementIds: string[];
+  onRename: (nextId: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [isFocused, setIsFocused] = useState(false);
+
+  useEffect(() => {
+    if (!isFocused) setDraft(value);
+  }, [value, isFocused]);
+
+  const candidate = draft.trim() ? sanitizeSvgId(draft) : '';
+  const isDuplicate =
+    Boolean(candidate) &&
+    candidate !== value &&
+    allElementIds.includes(candidate);
+
+  const commit = () => {
+    if (!draft.trim()) {
+      setDraft(value);
+      return;
+    }
+    const nextId = sanitizeSvgId(draft);
+    if (nextId !== value && allElementIds.includes(nextId)) {
+      setDraft(value);
+      return;
+    }
+    setDraft(nextId);
+    if (nextId !== value) {
+      onRename(nextId);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      commit();
+      (e.currentTarget as HTMLInputElement).blur();
+    } else if (e.key === 'Escape') {
+      setDraft(value);
+      (e.currentTarget as HTMLInputElement).blur();
+    }
+  };
+
+  return (
+    <div className="space-y-1">
+      <input
+        type="text"
+        value={draft}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => {
+          setIsFocused(false);
+          commit();
+        }}
+        onKeyDown={handleKeyDown}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="e.g. light-west-1"
+        className={`w-full rounded-md border bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:outline-none ${
+          isDuplicate
+            ? 'border-red-400 focus:border-red-500'
+            : 'border-slate-200 focus:border-blue-500'
+        }`}
+      />
+      {isDuplicate && (
+        <p className="text-[10px] text-red-600">
+          ID &ldquo;{candidate}&rdquo; is already used by another element.
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function PropertiesPanel({
   config,
@@ -120,20 +197,10 @@ export function PropertiesPanel({
                 For switch / alert color
               </span>
             </div>
-            <input
-              type="text"
+            <IdInput
               value={single.id}
-              onChange={(e) => {
-                const nextId = sanitizeSvgId(e.target.value);
-                if (
-                  nextId !== single.id &&
-                  !allElementIds.includes(nextId)
-                ) {
-                  onRenameElementId(single.id, nextId);
-                }
-              }}
-              placeholder="e.g. light-west-1"
-              className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+              allElementIds={allElementIds}
+              onRename={(nextId) => onRenameElementId(single.id, nextId)}
             />
           </section>
 
